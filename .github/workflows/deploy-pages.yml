@@ -5,6 +5,10 @@ name: Deploy to Cloudflare Pages
 #   push:
 #     branches: [main]
 # below to deploy on every push to main.
+#
+# The Pages project name defaults to luna-learn. Set the repository variable
+# CF_PAGES_PROJECT when the project in the Cloudflare dashboard is named
+# differently; Pages project names are global, so the dashboard is the authority.
 on:
   workflow_dispatch:
 
@@ -35,10 +39,24 @@ jobs:
         env:
           VITE_DEMO_MODE: "1"
 
+      - name: Check Cloudflare credentials
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          missing=""
+          [ -n "$CF_TOKEN" ] || missing="$missing CLOUDFLARE_API_TOKEN"
+          [ -n "$CF_ACCOUNT" ] || missing="$missing CLOUDFLARE_ACCOUNT_ID"
+          if [ -n "$missing" ]; then
+            echo "Missing repository secret(s):$missing" >&2
+            echo "Add them under Settings > Secrets and variables > Actions." >&2
+            exit 1
+          fi
+
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: web
-          command: pages deploy dist --project-name=luna-learn
+          command: pages deploy dist --project-name=${{ vars.CF_PAGES_PROJECT || 'luna-learn' }}
