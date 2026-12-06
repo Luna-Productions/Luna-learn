@@ -140,3 +140,10 @@ a:hover { text-decoration: underline; }
 .md table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 0.86rem; }
 .md th, .md td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); }
 .md th { color: var(--accent); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; }
+
+.panel.demo {
+  border-left-color: #7dd3fc;
+  background: rgba(125, 211, 252, 0.06);
+  margin-bottom: 16px;
+}
+.panel.demo h2 { font-size: 0.95rem; margin-bottom: 6px; }

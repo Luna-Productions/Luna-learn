@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { fetchCourses } from "./api";
+import { fetchCourses, isDemo } from "./api";
 import { Markdown } from "./Markdown";
 import { courseDuration } from "./utils";
 import type { Course } from "./types";
@@ -52,6 +52,16 @@ export default function App() {
 
       {state.kind === "ready" ? (
         <>
+          {isDemo ? (
+            <div className="panel demo">
+              <h2>Demo build</h2>
+              <p>
+                This is a static deployment. The catalogue is bundled with the site, so lessons read
+                normally, but the .NET API is not running: there are no accounts and no progress
+                tracking.
+              </p>
+            </div>
+          ) : null}
           <p className="note">
             {state.courses.length} courses · open a lesson to read it
           </p>
