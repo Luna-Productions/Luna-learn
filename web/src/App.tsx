@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { fetchCourses, isDemo } from "./api";
 import { Markdown } from "./Markdown";
-import { courseDuration } from "./utils";
+import { courseDuration, formatDuration, totalMinutes } from "./utils";
 import type { Course } from "./types";
 
 type State =
@@ -9,9 +9,74 @@ type State =
   | { kind: "error"; message: string }
   | { kind: "ready"; courses: Course[] };
 
+type Route = { course: string; lesson: string } | null;
+
+const logo = "/brand/luna-mark.svg";
+
+function readRoute(): Route {
+  const match = window.location.hash.match(/^#\/([^/]+)\/([^/]+)\/?$/);
+  return match
+    ? { course: decodeURIComponent(match[1]), lesson: decodeURIComponent(match[2]) }
+    : null;
+}
+
+function useTheme() {
+  const [theme, setTheme] = useState<"light" | "dark">(() => {
+    try {
+      const stored = localStorage.getItem("luna-learn-theme");
+      if (stored === "light" || stored === "dark") return stored;
+    } catch {
+      /* storage unavailable */
+    }
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  });
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem("luna-learn-theme", theme);
+    } catch {
+      /* storage unavailable */
+    }
+  }, [theme]);
+
+  return [theme, setTheme] as const;
+}
+
+function TopBar({ theme, onToggle }: { theme: "light" | "dark"; onToggle: () => void }) {
+  return (
+    <header className="topbar">
+      <a className="home" href="#/">
+        <img src={logo} alt="" width={24} height={24} />
+        Luna Learn
+      </a>
+      <nav className="topnav">
+        <a href="#/">Catalogue</a>
+        <a href="https://luna-productions.github.io/luna-docs/" target="_blank" rel="noreferrer">
+          Documentation
+        </a>
+        <a href="https://github.com/Luna-Productions/Luna-learn" target="_blank" rel="noreferrer">
+          GitHub
+        </a>
+      </nav>
+      <span className="spacer" />
+      <button
+        type="button"
+        className="icon-btn"
+        onClick={onToggle}
+        aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+      >
+        {theme === "dark" ? "Light" : "Dark"}
+      </button>
+    </header>
+  );
+}
+
 export default function App() {
   const [state, setState] = useState<State>({ kind: "loading" });
-  const [openLesson, setOpenLesson] = useState<string | null>(null);
+  const [route, setRoute] = useState<Route>(readRoute);
+  const [visited, setVisited] = useState<string[]>([]);
+  const [theme, setTheme] = useTheme();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -28,87 +93,203 @@ export default function App() {
     return () => controller.abort();
   }, []);
 
+  useEffect(() => {
+    const onHash = () => setRoute(readRoute());
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  const courses = state.kind === "ready" ? state.courses : [];
+
+  const course = route ? courses.find((item) => item.slug === route.course) : undefined;
+  const lesson = course && route ? course.lessons.find((item) => item.id === route.lesson) : undefined;
+
+  useEffect(() => {
+    if (!course || !lesson) return;
+    const key = `${course.slug}/${lesson.id}`;
+    setVisited((current) => (current.includes(key) ? current : [...current, key]));
+    window.scrollTo(0, 0);
+  }, [course, lesson]);
+
+  const totals = useMemo(() => {
+    const lessons = courses.reduce((sum, item) => sum + item.lessons.length, 0);
+    const minutes = courses.reduce((sum, item) => sum + totalMinutes(item), 0);
+    return { lessons, minutes };
+  }, [courses]);
+
+  const toggleTheme = () => setTheme(theme === "dark" ? "light" : "dark");
+
   return (
     <div className="app">
-      <header className="masthead">
-        <div className="mark" aria-hidden="true" />
-        <div>
-          <h1>Luna Learn</h1>
-          <p>Courses for the Luna ecosystem</p>
-        </div>
-      </header>
+      <TopBar theme={theme} onToggle={toggleTheme} />
 
-      {state.kind === "loading" ? <p className="note">Loading the catalogue…</p> : null}
+      {state.kind === "loading" ? (
+        <main className="page">
+          <p className="note">Loading the catalogue…</p>
+        </main>
+      ) : null}
 
       {state.kind === "error" ? (
-        <div className="panel warn">
-          <h2>The catalogue is not reachable</h2>
-          <p>{state.message}</p>
-          <p className="note">
-            Start the API with <code>cd api/LunaLearn.Api &amp;&amp; dotnet run</code> and reload.
-          </p>
+        <main className="page">
+          <div className="notice warn">
+            <div>
+              <strong>The catalogue is not reachable.</strong> {state.message} Start the API with{" "}
+              <code>cd api/LunaLearn.Api &amp;&amp; dotnet run</code> and reload.
+            </div>
+          </div>
+        </main>
+      ) : null}
+
+      {state.kind === "ready" && course && lesson ? (
+        <div className="reader">
+          <aside className="lesson-nav">
+            <a className="back" href="#/">
+              ← All courses
+            </a>
+            <h2>{course.title}</h2>
+            <p className="progress">
+              {course.lessons.filter((item) => visited.includes(`${course.slug}/${item.id}`)).length} of{" "}
+              {course.lessons.length} read in this session
+            </p>
+            <ul className="lesson-list">
+              {course.lessons.map((item, index) => {
+                const key = `${course.slug}/${item.id}`;
+                return (
+                  <li key={item.id}>
+                    <a
+                      href={`#/${course.slug}/${item.id}`}
+                      className={item.id === lesson.id ? "current" : undefined}
+                      aria-current={item.id === lesson.id ? "page" : undefined}
+                    >
+                      <span className="num">{String(index + 1).padStart(2, "0")}</span>
+                      <span>{item.title}</span>
+                      {visited.includes(key) ? <span className="done" aria-label="read">✓</span> : null}
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </aside>
+
+          <article className="article">
+            <div className="article-inner">
+              <p className="crumb">
+                <a href="#/">Courses</a> / {course.title}
+              </p>
+              <h1>{lesson.title}</h1>
+              <div className="lesson-meta">
+                <span>
+                  Lesson {course.lessons.findIndex((item) => item.id === lesson.id) + 1} of{" "}
+                  {course.lessons.length}
+                </span>
+                <span>{lesson.minutes} min</span>
+                <span>{course.level}</span>
+              </div>
+
+              <Markdown source={lesson.body} />
+
+              <nav className="pager" aria-label="Lesson navigation">
+                {(() => {
+                  const index = course.lessons.findIndex((item) => item.id === lesson.id);
+                  const previous = index > 0 ? course.lessons[index - 1] : null;
+                  const next = index < course.lessons.length - 1 ? course.lessons[index + 1] : null;
+                  return (
+                    <>
+                      {previous ? (
+                        <a href={`#/${course.slug}/${previous.id}`}>
+                          <span className="dir">Previous</span>
+                          {previous.title}
+                        </a>
+                      ) : null}
+                      {next ? (
+                        <a href={`#/${course.slug}/${next.id}`} className="next">
+                          <span className="dir">Next</span>
+                          {next.title}
+                        </a>
+                      ) : null}
+                    </>
+                  );
+                })()}
+              </nav>
+            </div>
+          </article>
         </div>
       ) : null}
 
-      {state.kind === "ready" ? (
-        <>
+      {state.kind === "ready" && !(course && lesson) ? (
+        <main className="page">
+          <p className="eyebrow">Luna Productions · Education</p>
+          <h1>Learn the ecosystem by building against it.</h1>
+          <p className="lede">
+            Short courses written from the repositories themselves. Every claim in a lesson is
+            something the code does today, and the exercises run against the same interfaces the
+            projects ship.
+          </p>
+
+          <div className="stats">
+            <div>
+              <b>{courses.length}</b>
+              <span>Courses</span>
+            </div>
+            <div>
+              <b>{totals.lessons}</b>
+              <span>Lessons</span>
+            </div>
+            <div>
+              <b>{formatDuration(totals.minutes)}</b>
+              <span>Reading time</span>
+            </div>
+          </div>
+
           {isDemo ? (
-            <div className="panel demo">
-              <h2>Demo build</h2>
-              <p>
-                This is a static deployment. The catalogue is bundled with the site, so lessons read
-                normally, but the .NET API is not running: there are no accounts and no progress
-                tracking.
-              </p>
+            <div className="notice">
+              <div>
+                <strong>Demo build.</strong> The catalogue is bundled with the site, so lessons read
+                normally, but the .NET API is not running: there are no accounts and no stored
+                progress.
+              </div>
             </div>
           ) : null}
-          <p className="note">
-            {state.courses.length} courses · open a lesson to read it
-          </p>
-          <div className="grid">
-            {state.courses.map((course) => (
-              <article className="card" key={course.slug}>
-                <div className="row">
-                  <h2>{course.title}</h2>
-                  <span className="badge">{course.level}</span>
+
+          <div className="section-head">
+            <h2>Courses</h2>
+            <span>{courses.length} available</span>
+          </div>
+
+          <div className="courses">
+            {courses.map((item) => (
+              <a
+                className="course"
+                key={item.slug}
+                href={item.lessons[0] ? `#/${item.slug}/${item.lessons[0].id}` : "#/"}
+              >
+                <div className="meta">
+                  <span className="badge">{item.level}</span>
                 </div>
-                <p>{course.summary}</p>
-                <ul>
-                  {course.lessons.map((lesson) => {
-                    const key = `${course.slug}/${lesson.id}`;
-                    const isOpen = openLesson === key;
-                    return (
-                      <li key={lesson.id} className={isOpen ? "open" : undefined}>
-                        <button
-                          type="button"
-                          className="lesson"
-                          aria-expanded={isOpen}
-                          onClick={() => setOpenLesson(isOpen ? null : key)}
-                        >
-                          <strong>{lesson.title}</strong>
-                          <span>{lesson.summary}</span>
-                          <em>{lesson.minutes} min</em>
-                        </button>
-                        {isOpen ? <Markdown source={lesson.body} /> : null}
-                      </li>
-                    );
-                  })}
-                </ul>
-                <footer>
-                  {course.lessons.length} lessons · {courseDuration(course)}
-                </footer>
-              </article>
+                <h3>{item.title}</h3>
+                <p>{item.summary}</p>
+                <div className="foot">
+                  <span>
+                    {item.lessons.length} lessons · {courseDuration(item)}
+                  </span>
+                  <em>Start →</em>
+                </div>
+              </a>
             ))}
           </div>
-        </>
+        </main>
       ) : null}
 
-      <footer className="page-foot">
+      <footer className="foot">
+        <span>© 2026 Luna Productions</span>
         <a href="https://github.com/Luna-Productions/Luna-learn" target="_blank" rel="noreferrer">
-          Source ↗
+          Source
         </a>
         <a href="https://github.com/Luna-Productions/luna-docs" target="_blank" rel="noreferrer">
-          Documentation ↗
+          Documentation
+        </a>
+        <a href="https://github.com/Luna-Productions" target="_blank" rel="noreferrer">
+          Luna Productions
         </a>
       </footer>
     </div>
