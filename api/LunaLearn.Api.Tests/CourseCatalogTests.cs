@@ -1,0 +1,54 @@
+using LunaLearn.Api;
+using Xunit;
+
+namespace LunaLearn.Api.Tests;
+
+public class CourseCatalogTests
+{
+    private readonly CourseCatalog _catalog = new();
+
+    [Fact]
+    public void Catalog_is_not_empty()
+    {
+        Assert.NotEmpty(_catalog.All());
+    }
+
+    [Fact]
+    public void Slugs_are_unique()
+    {
+        var slugs = _catalog.All().Select(c => c.Slug).ToArray();
+        Assert.Equal(slugs.Length, slugs.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+    }
+
+    [Fact]
+    public void Find_is_case_insensitive()
+    {
+        var course = _catalog.Find("LUNA-ECOSYSTEM");
+
+        Assert.NotNull(course);
+        Assert.Equal("luna-ecosystem", course!.Slug);
+    }
+
+    [Fact]
+    public void Unknown_slug_returns_null()
+    {
+        Assert.Null(_catalog.Find("does-not-exist"));
+    }
+
+    [Fact]
+    public void Every_course_has_lessons_with_positive_duration()
+    {
+        foreach (var course in _catalog.All())
+        {
+            Assert.NotEmpty(course.Lessons);
+            Assert.All(course.Lessons, lesson => Assert.True(lesson.Minutes > 0));
+        }
+    }
+
+    [Fact]
+    public void Lesson_lookup_is_scoped_to_its_course()
+    {
+        Assert.NotNull(_catalog.FindLesson("luna-ecosystem", "overview"));
+        Assert.Null(_catalog.FindLesson("moonln-runtime", "overview"));
+    }
+}

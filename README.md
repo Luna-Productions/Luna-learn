@@ -1,1 +1,99 @@
-# Luna-learn-
+# Luna Learn
+
+The learning platform for the **Luna Ecosystem**. Courses, lessons and progress,
+built as a React front end against a .NET API.
+
+Part of [Luna Productions](https://github.com/Luna-Productions) ·
+Documented at [luna-docs](https://github.com/Luna-Productions/luna-docs)
+
+## Status
+
+**Scaffold.** This repository contains a working React application, a working
+ASP.NET Core API, and CI that builds and tests both. The course catalogue is
+seeded with three short courses.
+
+What exists:
+
+- a React 18 + TypeScript front end that lists courses from the API and degrades
+  gracefully when the API is not running;
+- an ASP.NET Core 8 minimal API with a versioned route (`/api/v1`), a health
+  endpoint, a course catalogue and lesson lookup;
+- xUnit tests for the catalogue and Vitest tests for the front-end helpers;
+- a CI workflow that builds and tests both halves.
+
+What does not exist yet:
+
+- authentication, or any notion of a learner;
+- persistence — the catalogue is in memory, seeded at start-up;
+- progress tracking, exercises and grading.
+
+Nothing here claims to be a finished product. The scope is deliberately narrow so
+that the first version can be read in one sitting.
+
+## Stack
+
+| Layer | Choice | Why |
+| --- | --- | --- |
+| Front end | React 18 + TypeScript | The ecosystem documents itself in React; contributors already know it. |
+| Build | Vite 6 | Fast dev server, static output, no server needed to host the UI. |
+| API | ASP.NET Core 8 minimal API | Small surface, first-class C#, no framework ceremony. |
+| Data | In-memory catalogue | Removes the database from the first version; EF Core + SQLite is the planned next step. |
+| Tests | Vitest, xUnit | Each half tests itself with the tool its developers already run. |
+| CI | GitHub Actions | Build and test both halves on every push. |
+
+## Layout
+
+```
+api/
+  LunaLearn.Api/            minimal API: Program.cs, CourseCatalog, models
+  LunaLearn.Api.Tests/      xUnit tests for the catalogue
+web/
+  src/                      React application
+  src/api.ts                typed client for /api/v1
+docs/
+  architecture.md           boundaries, decisions, and what comes next
+```
+
+## Running it locally
+
+Requirements: .NET 8 SDK and Node.js 20 or newer.
+
+```bash
+# API — http://localhost:5000
+cd api/LunaLearn.Api
+dotnet run
+
+# Web — http://localhost:5173
+cd web
+npm install
+npm run dev
+```
+
+The Vite dev server proxies `/api` to `http://localhost:5000`, so the front end
+needs no configuration. If the API is not running, the UI says so instead of
+failing silently.
+
+## API
+
+| Method | Route | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/v1/health` | Liveness and version. |
+| `GET` | `/api/v1/courses` | All courses with their lessons. |
+| `GET` | `/api/v1/courses/{slug}` | One course, or `404`. |
+| `GET` | `/api/v1/courses/{slug}/lessons/{lessonId}` | One lesson, or `404`. |
+
+## Tests
+
+```bash
+cd api && dotnet test
+cd web && npm test
+```
+
+## Contributing
+
+Open an issue before a large pull request. Keep changes small enough to review in
+one sitting, and update `docs/architecture.md` when a decision changes.
+
+## Licence
+
+[MIT](LICENSE) © 2026 Luna Productions.
