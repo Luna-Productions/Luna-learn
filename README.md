@@ -127,9 +127,13 @@ unlimited requests and bandwidth for static assets.
 secured, the `pages.dev` hostname is the public address. Adding a domain later is a Pages project
 setting, not a code change.
 
-**Continuous deployment:** `.github/workflows/deploy-pages.yml` is manual by default. Add
-`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as repository secrets, then uncomment the `push`
-trigger in that workflow.
+**Continuous deployment:** the Pages project is connected to this repository, so every push to
+`main` builds and deploys by itself; a change is live about thirty seconds after the push. The
+build command is `npm ci && npm run build` with `VITE_DEMO_MODE=1` and the output directory `web/dist`.
+`npm run deploy` is the manual path for a machine that has Wrangler credentials.
+
+There is deliberately no deploy workflow in `.github/workflows`: a second path to the same project
+would race with the Git integration and can only fail without Cloudflare secrets.
 
 ### Demo mode
 
