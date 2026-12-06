@@ -127,6 +127,14 @@ export default function App() {
   }, [course, lesson]);
 
   useEffect(() => {
+    document.title = lesson && course
+      ? `${lesson.title} — ${course.title} — Luna Learn`
+      : course
+        ? `${course.title} — Luna Learn`
+        : "Luna Learn — Courses for the Luna ecosystem";
+  }, [course, lesson]);
+
+  useEffect(() => {
     try {
       localStorage.setItem(PROGRESS_KEY, JSON.stringify(visited));
     } catch {
