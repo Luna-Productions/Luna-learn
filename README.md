@@ -99,16 +99,18 @@ The site is a static bundle, so it deploys to Cloudflare Pages' free plan withou
 API is not part of that deployment: the build bundles a copy of the catalogue, and the site labels
 itself as a demo build so nobody mistakes it for a full platform.
 
+First run, with your own Cloudflare account:
+
 ```bash
 cd web
-npm run deploy      # builds with VITE_DEMO_MODE=1, then wrangler pages deploy
+npx wrangler login                                   # browser OAuth (or CLOUDFLARE_API_TOKEN)
+npx wrangler pages project create luna-learn \
+  --production-branch main                           # once, creates the project
+npm run deploy                                       # builds with VITE_DEMO_MODE=1, then uploads
 ```
 
-First run needs authorisation, which only you can give:
-
-```bash
-npx wrangler login  # browser OAuth, or set CLOUDFLARE_API_TOKEN for CI
-```
+Later deploys are just `npm run deploy`. A custom domain is added in the Pages project settings or
+through the Cloudflare API — the installed Wrangler version has no `pages domain` command.
 
 The project name is `luna-learn` (`web/wrangler.jsonc`), so the site appears at
 `https://luna-learn.pages.dev`. Free-plan limits: 500 builds per month, one concurrent build,
