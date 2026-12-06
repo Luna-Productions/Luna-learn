@@ -1,11 +1,17 @@
 version: 2
 
+# Major versions are ignored on purpose: they need a deliberate upgrade with
+# reading, not an automatic pull request. Remove the ignore block for an
+# ecosystem when you want Dependabot to propose majors for it.
 updates:
   - package-ecosystem: npm
     directory: /web
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       npm-minor:
         patterns: ["*"]
@@ -16,6 +22,9 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       nuget-minor:
         patterns: ["*"]
@@ -25,3 +34,6 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
