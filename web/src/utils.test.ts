@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { courseDuration, formatDuration, totalMinutes } from "./utils";
+import { courseDuration, formatDuration, pageTitle, totalMinutes } from "./utils";
 import type { Course } from "./types";
 
 const course: Course = {
@@ -35,5 +35,19 @@ describe("course duration", () => {
   it("sums lesson minutes", () => {
     expect(totalMinutes(course)).toBe(22);
     expect(courseDuration(course)).toBe("22 min");
+  });
+});
+
+describe("pageTitle", () => {
+  it("names the catalogue when nothing is open", () => {
+    expect(pageTitle()).toBe("Luna Learn — Courses for the Luna ecosystem");
+  });
+
+  it("names the course", () => {
+    expect(pageTitle(course)).toBe("Example — Luna Learn");
+  });
+
+  it("puts the lesson first", () => {
+    expect(pageTitle(course, course.lessons[1])).toBe("B — Example — Luna Learn");
   });
 });

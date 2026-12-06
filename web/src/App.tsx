@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { fetchCourses, isDemo } from "./api";
 import { Markdown } from "./Markdown";
-import { courseDuration, formatDuration, totalMinutes } from "./utils";
+import { courseDuration, formatDuration, pageTitle, totalMinutes } from "./utils";
 import type { Course } from "./types";
 
 type State =
@@ -127,11 +127,7 @@ export default function App() {
   }, [course, lesson]);
 
   useEffect(() => {
-    document.title = lesson && course
-      ? `${lesson.title} — ${course.title} — Luna Learn`
-      : course
-        ? `${course.title} — Luna Learn`
-        : "Luna Learn — Courses for the Luna ecosystem";
+    document.title = pageTitle(course, lesson);
   }, [course, lesson]);
 
   useEffect(() => {

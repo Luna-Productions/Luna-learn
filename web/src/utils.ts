@@ -1,4 +1,4 @@
-import type { Course } from "./types";
+import type { Course, Lesson } from "./types";
 
 export function totalMinutes(course: Course): number {
   return course.lessons.reduce((sum, lesson) => sum + lesson.minutes, 0);
@@ -15,4 +15,10 @@ export function formatDuration(minutes: number): string {
 
 export function courseDuration(course: Course): string {
   return formatDuration(totalMinutes(course));
+}
+
+export function pageTitle(course?: Course, lesson?: Lesson): string {
+  if (course && lesson) return `${lesson.title} — ${course.title} — Luna Learn`;
+  if (course) return `${course.title} — Luna Learn`;
+  return "Luna Learn — Courses for the Luna ecosystem";
 }
