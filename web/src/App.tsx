@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { fetchCourses, isDemo } from "./api";
+import { fetchCourses, fetchSearch, isDemo } from "./api";
 import { Markdown } from "./Markdown";
 import { applyConfig, readConfig, writeConfig } from "./config";
 import type { Config, TextSize, Theme } from "./config";
 import { searchCourses } from "./search";
+import type { SearchHit } from "./search";
 import { courseDuration, formatDuration, pageTitle, totalMinutes } from "./utils";
 import type { Course } from "./types";
 
@@ -129,10 +130,73 @@ function Segmented<T extends string>({
   );
 }
 
+type SearchResult = {
+  courseSlug: string;
+  courseTitle: string;
+  lessonId: string;
+  lessonTitle: string;
+  field: string;
+  snippet: string;
+};
+
+function toResult(hit: SearchHit): SearchResult {
+  return {
+    courseSlug: hit.course.slug,
+    courseTitle: hit.course.title,
+    lessonId: hit.lesson.id,
+    lessonTitle: hit.lesson.title,
+    field: hit.field,
+    snippet: hit.snippet,
+  };
+}
+
 function SearchPage({ courses }: { courses: Course[] }) {
   const [query, setQuery] = useState("");
-  const hits = useMemo(() => searchCourses(courses, query), [courses, query]);
+  const [remote, setRemote] = useState<SearchResult[] | null>(null);
+  const [remoteError, setRemoteError] = useState<string | null>(null);
+  const local = useMemo(() => searchCourses(courses, query).map(toResult), [courses, query]);
   const lessonCount = courses.reduce((sum, course) => sum + course.lessons.length, 0);
+
+  // With an API configured, the service does the filtering; the bundled
+  // catalogue stays as the fallback so search never goes blank.
+  useEffect(() => {
+    if (isDemo) return;
+
+    const term = query.trim();
+    if (term === "") {
+      setRemote(null);
+      setRemoteError(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    setRemote(null);
+
+    const timer = window.setTimeout(() => {
+      fetchSearch(term, controller.signal)
+        .then((hits) => {
+          setRemote(hits);
+          setRemoteError(null);
+        })
+        .catch((error: unknown) => {
+          if (controller.signal.aborted) return;
+          setRemoteError(
+            error instanceof TypeError
+              ? "No answer from the API."
+              : error instanceof Error
+                ? error.message
+                : "The search service could not be reached.",
+          );
+        });
+    }, 150);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query]);
+
+  const results = remote ?? local;
 
   return (
     <main className="page narrow">
@@ -158,11 +222,20 @@ function SearchPage({ courses }: { courses: Course[] }) {
         )}
       </div>
 
+      {remoteError ? (
+        <div className="notice warn">
+          <div>
+            <strong>The search service is unreachable.</strong> {remoteError} These results come from
+            the bundled catalogue instead.
+          </div>
+        </div>
+      ) : null}
+
       {query.trim() === "" ? (
         <p className="note">
           Type a word. Each result names the course and lesson, and shows the sentence around the match.
         </p>
-      ) : hits.length === 0 ? (
+      ) : results.length === 0 ? (
         <div className="notice warn">
           <div>
             <strong>No lesson mentions “{query.trim()}”.</strong> Try a shorter word, or browse the
@@ -173,17 +246,17 @@ function SearchPage({ courses }: { courses: Course[] }) {
         <>
           <div className="section-head">
             <h2>
-              {hits.length} {hits.length === 1 ? "result" : "results"}
+              {results.length} {results.length === 1 ? "result" : "results"}
             </h2>
             <span>for “{query.trim()}”</span>
           </div>
           <ul className="results">
-            {hits.map((hit) => (
-              <li key={`${hit.course.slug}/${hit.lesson.id}`}>
-                <a href={`#/${hit.course.slug}/${hit.lesson.id}`}>
-                  <span className="result-course">{hit.course.title}</span>
-                  <strong>{hit.lesson.title}</strong>
-                  <span className="result-snippet">{hit.snippet}</span>
+            {results.map((result) => (
+              <li key={`${result.courseSlug}/${result.lessonId}`}>
+                <a href={`#/${result.courseSlug}/${result.lessonId}`}>
+                  <span className="result-course">{result.courseTitle}</span>
+                  <strong>{result.lessonTitle}</strong>
+                  <span className="result-snippet">{result.snippet}</span>
                 </a>
               </li>
             ))}

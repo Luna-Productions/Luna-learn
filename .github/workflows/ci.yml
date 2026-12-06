@@ -40,3 +40,16 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
+
+  php:
+    name: Data service (PHP)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: mbstring
+          coverage: none
+      - name: Test the catalogue service
+        run: php api-php/tests/run.php

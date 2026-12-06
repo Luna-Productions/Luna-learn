@@ -22,3 +22,29 @@ export async function fetchCourses(signal?: AbortSignal): Promise<Course[]> {
 
   return (await response.json()) as Course[];
 }
+
+export interface RemoteHit {
+  courseSlug: string;
+  courseTitle: string;
+  lessonId: string;
+  lessonTitle: string;
+  minutes: number;
+  field: string;
+  snippet: string;
+}
+
+/**
+ * Server-side search, used when the app is pointed at an API instead of the
+ * bundled catalogue. The PHP service (api-php/) and the .NET API answer the
+ * same shape.
+ */
+export async function fetchSearch(query: string, signal?: AbortSignal): Promise<RemoteHit[]> {
+  const response = await fetch(`${BASE}/search?q=${encodeURIComponent(query)}`, { signal });
+
+  if (!response.ok) {
+    throw new Error(`The API answered ${response.status}.`);
+  }
+
+  const payload = (await response.json()) as { hits: RemoteHit[] };
+  return payload.hits;
+}
