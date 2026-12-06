@@ -1,5 +1,10 @@
 # Luna Learn
 
+[![CI](https://github.com/Luna-Productions/Luna-learn/actions/workflows/ci.yml/badge.svg)](https://github.com/Luna-Productions/Luna-learn/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![React](https://img.shields.io/badge/React-18-61DAFB.svg)](web/package.json)
+[![.NET](https://img.shields.io/badge/.NET-8.0-512BD4.svg)](api/)
+
 The learning platform for the **Luna Ecosystem**. Courses, lessons and progress,
 built as a React front end against a .NET API.
 
