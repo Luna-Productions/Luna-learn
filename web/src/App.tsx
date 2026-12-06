@@ -9,15 +9,30 @@ type State =
   | { kind: "error"; message: string }
   | { kind: "ready"; courses: Course[] };
 
-type Route = { course: string; lesson: string } | null;
+type Route = { course: string; lesson?: string } | null;
+
+const PROGRESS_KEY = "luna-learn-progress";
+
+function readProgress(): string[] {
+  try {
+    const raw = localStorage.getItem(PROGRESS_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+  } catch {
+    return [];
+  }
+}
 
 const logo = "/brand/luna-mark.svg";
 
 function readRoute(): Route {
-  const match = window.location.hash.match(/^#\/([^/]+)\/([^/]+)\/?$/);
-  return match
-    ? { course: decodeURIComponent(match[1]), lesson: decodeURIComponent(match[2]) }
-    : null;
+  const hash = window.location.hash;
+  const lesson = hash.match(/^#\/([^/]+)\/([^/]+)\/?$/);
+  if (lesson) {
+    return { course: decodeURIComponent(lesson[1]), lesson: decodeURIComponent(lesson[2]) };
+  }
+  const course = hash.match(/^#\/([^/]+)\/?$/);
+  return course ? { course: decodeURIComponent(course[1]) } : null;
 }
 
 function useTheme() {
@@ -75,7 +90,7 @@ function TopBar({ theme, onToggle }: { theme: "light" | "dark"; onToggle: () => 
 export default function App() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [route, setRoute] = useState<Route>(readRoute);
-  const [visited, setVisited] = useState<string[]>([]);
+  const [visited, setVisited] = useState<string[]>(readProgress);
   const [theme, setTheme] = useTheme();
 
   useEffect(() => {
@@ -110,6 +125,14 @@ export default function App() {
     setVisited((current) => (current.includes(key) ? current : [...current, key]));
     window.scrollTo(0, 0);
   }, [course, lesson]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(PROGRESS_KEY, JSON.stringify(visited));
+    } catch {
+      /* storage unavailable */
+    }
+  }, [visited]);
 
   const totals = useMemo(() => {
     const lessons = courses.reduce((sum, item) => sum + item.lessons.length, 0);
@@ -149,7 +172,7 @@ export default function App() {
             <h2>{course.title}</h2>
             <p className="progress">
               {course.lessons.filter((item) => visited.includes(`${course.slug}/${item.id}`)).length} of{" "}
-              {course.lessons.length} read in this session
+              {course.lessons.length} read
             </p>
             <ul className="lesson-list">
               {course.lessons.map((item, index) => {
@@ -216,7 +239,68 @@ export default function App() {
         </div>
       ) : null}
 
-      {state.kind === "ready" && !(course && lesson) ? (
+      {state.kind === "ready" && course && !lesson ? (
+        <main className="page">
+          <p className="crumb">
+            <a href="#/">Courses</a> / {course.title}
+          </p>
+          <h1>{course.title}</h1>
+          <p className="lede">{course.summary}</p>
+
+          <div className="course-meta">
+            <span className="badge">{course.level}</span>
+            <span>{course.lessons.length} lessons</span>
+            <span>{courseDuration(course)}</span>
+            <span>
+              {course.lessons.filter((item) => visited.includes(`${course.slug}/${item.id}`)).length} of{" "}
+              {course.lessons.length} read
+            </span>
+          </div>
+
+          {course.lessons[0] ? (
+            <a
+              className="btn"
+              href={`#/${course.slug}/${
+                course.lessons.find((item) => !visited.includes(`${course.slug}/${item.id}`))?.id ??
+                course.lessons[0].id
+              }`}
+            >
+              {course.lessons.some((item) => visited.includes(`${course.slug}/${item.id}`))
+                ? "Continue"
+                : "Start course"}
+            </a>
+          ) : null}
+
+          <table className="lessons">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Lesson</th>
+                <th>Time</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {course.lessons.map((item, index) => {
+                const read = visited.includes(`${course.slug}/${item.id}`);
+                return (
+                  <tr key={item.id}>
+                    <td className="num">{String(index + 1).padStart(2, "0")}</td>
+                    <td>
+                      <a href={`#/${course.slug}/${item.id}`}>{item.title}</a>
+                      <span className="summary">{item.summary}</span>
+                    </td>
+                    <td className="num">{item.minutes} min</td>
+                    <td className="status">{read ? "Read" : "—"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </main>
+      ) : null}
+
+      {state.kind === "ready" && !course ? (
         <main className="page">
           <p className="eyebrow">Luna Productions · Education</p>
           <h1>Learn the ecosystem by building against it.</h1>
@@ -261,7 +345,7 @@ export default function App() {
               <a
                 className="course"
                 key={item.slug}
-                href={item.lessons[0] ? `#/${item.slug}/${item.lessons[0].id}` : "#/"}
+                href={`#/${item.slug}`}
               >
                 <div className="meta">
                   <span className="badge">{item.level}</span>
@@ -272,7 +356,7 @@ export default function App() {
                   <span>
                     {item.lessons.length} lessons · {courseDuration(item)}
                   </span>
-                  <em>Start →</em>
+                  <em>Open →</em>
                 </div>
               </a>
             ))}

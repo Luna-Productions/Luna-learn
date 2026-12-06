@@ -345,7 +345,60 @@ code, pre { font-family: var(--mono); font-size: 0.875em; }
 
 .note { color: var(--muted); font-size: 0.875rem; }
 
+
+/* ---------- course page ---------- */
+
+.course-meta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 0.875rem;
+  color: var(--faint);
+  margin: 18px 0 24px;
+}
+
+.btn {
+  display: inline-block;
+  padding: 8px 18px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  margin: 0 0 32px;
+}
+.btn:hover { background: var(--accent-hover); color: #fff; text-decoration: none; }
+
+:root[data-theme="dark"] .btn,
+:root[data-theme="dark"] .btn:hover { color: #101116; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .btn,
+  :root:not([data-theme="light"]) .btn:hover { color: #101116; }
+}
+
+.lessons { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+.lessons th {
+  text-align: left;
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--faint);
+  font-weight: 600;
+  padding: 0 12px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.lessons td { padding: 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.lessons tr:last-child td { border-bottom: 0; }
+.lessons a { color: var(--text); font-weight: 500; }
+.lessons a:hover { color: var(--accent); text-decoration: none; }
+.lessons .summary { display: block; color: var(--muted); font-size: 0.8125rem; margin-top: 2px; }
+.lessons .num { color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lessons .status { color: var(--ok); font-size: 0.8125rem; white-space: nowrap; }
+
 /* ---------- responsive ---------- */
+
 
 @media (max-width: 860px) {
   .reader { grid-template-columns: 1fr; }
