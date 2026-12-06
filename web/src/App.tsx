@@ -329,8 +329,8 @@ export default function App() {
             <div className="notice">
               <div>
                 <strong>Demo build.</strong> The catalogue is bundled with the site, so lessons read
-                normally, but the .NET API is not running: there are no accounts and no stored
-                progress.
+                normally, but the .NET API is not running: there are no accounts, and reading progress
+                stays in this browser.
               </div>
             </div>
           ) : null}

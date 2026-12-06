@@ -8,6 +8,8 @@
 The learning platform for the **Luna Ecosystem**. Courses, lessons and progress,
 built as a React front end against a .NET API.
 
+**Live:** [luna-learn.pages.dev](https://luna-learn.pages.dev)
+
 Part of [Luna Productions](https://github.com/Luna-Productions) ·
 Documented at [luna-docs](https://github.com/Luna-Productions/luna-docs)
 
