@@ -3,6 +3,7 @@ export interface Lesson {
   title: string;
   summary: string;
   minutes: number;
+  body: string;
 }
 
 export interface Course {

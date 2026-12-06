@@ -4,7 +4,8 @@ public sealed record Lesson(
     string Id,
     string Title,
     string Summary,
-    int Minutes);
+    int Minutes,
+    string Body);
 
 public sealed record Course(
     string Slug,

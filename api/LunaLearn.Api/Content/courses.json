@@ -1,0 +1,89 @@
+[
+  {
+    "slug": "luna-ecosystem",
+    "title": "Getting started with the Luna ecosystem",
+    "summary": "What Luna Productions builds, how the divisions fit together, and how to read the status of each project.",
+    "level": "Introductory",
+    "lessons": [
+      {
+        "id": "overview",
+        "title": "The shape of the ecosystem",
+        "summary": "Divisions, the Moon platform, and the three boundaries everything else depends on.",
+        "minutes": 12,
+        "body": "Luna Productions is a parent company, not a product. Under it sit groups with different remits, and around them a platform and an education programme.\n\n| Layer | What it is |\n| --- | --- |\n| Neko AI | Artificial intelligence division. Owns AvanT, the Neko Code training programme and Luna 1. |\n| Anvilluna | Tools division. No public repositories yet. |\n| Moon platform | MoonLn runtime, the Luna Script language, and the frameworks around them. |\n| Luna Learn | The education programme you are using now. |\n\nThree boundaries are worth memorising, because every later lesson depends on them:\n\n1. **The language lives outside the runtime.** Luna Script is built *on* MoonLn, not inside it. Other languages reach the runtime through a C ABI, and a Luna Script application does not require .NET.\n2. **Measured capacity comes before composition.** AvanT discovers the CPU and memory that actually exist before it models any device.\n3. **No silent fallbacks.** A compiled device is either executable or rejected, and a rejected device explains why.\n\nAnvilluna currently has no public repositories. That is not an omission in this lesson; it is the state of the division.\n\n**Check yourself.** Which layer owns the language: the runtime, or the project built on top of it?"
+      },
+      {
+        "id": "reading-status",
+        "title": "Reading project status honestly",
+        "summary": "Four real statuses, from implemented-with-a-limit to gate-met-but-not-declared.",
+        "minutes": 10,
+        "body": "Every project publishes a status, and the status is meant to be checked rather than trusted. Four examples show the range.\n\n**Implemented, with a limit.** AvanT is at 0.3.0. The CPU path, the tensor compute engine and workload placement are implemented and tested. Physical GPU discovery is listed as *unavailable*, and `gpu:0` reports zero capacity. The limitation is part of the release, not a footnote.\n\n**A first slice, not a runtime.** MoonLn is at phase 2. A host can create a context, load a module image, run it and read an `i64` result — from Rust, C and .NET. The instruction set is eight opcodes. There are no calls, no memory and no aggregates, so no Luna Script program can be compiled to it yet.\n\n**Paused, with the reason kept.** `lunasc` holds an architecture proposal: no compiler, no grammar, no workspace. It will be rebuilt on MoonLn.\n\n**Gate met, stage not declared complete.** The Neko Code training programme reports its S0 exit criteria as met, with Docker evidence, but explicitly does not declare S0 complete: the Colab and Kaggle probes could not be run without an authenticated notebook session.\n\nThat last example is the most useful habit in the ecosystem. Passing a gate and declaring a stage complete are two different decisions, and the documentation keeps them separate.\n\n**Check yourself.** A project says its exit criteria are met. Is the stage complete?"
+      },
+      {
+        "id": "first-build",
+        "title": "Your first build",
+        "summary": "Build and test both halves of the platform, and read the capability report before any benchmark.",
+        "minutes": 18,
+        "body": "Two builds are worth doing first, because they exercise the two halves of the platform.\n\n**AvanT (C++20).** Requires a C++20 compiler, CMake 3.20 or newer, and optionally Ninja.\n\n```bash\ncmake --preset dev\ncmake --build --preset dev\nctest --preset dev\n./build/dev/avant doctor\n./build/dev/avant doctor --json\n```\n\n`doctor` prints the measured capability report. Read it before reading any benchmark: it tells you what the framework actually found on your machine.\n\n**MoonLn (Rust).** Requires a C compiler and `rustup`; the toolchain is pinned by `rust-toolchain.toml`. The .NET SDK is only needed for the C# binding.\n\n```bash\nsh scripts/check.sh\n```\n\nThat single command runs formatting, lints, tests, the documentation and architecture checkers, and the C, C++ and C# conformance programs. It does not stop at the first failure, and it skips the .NET steps with a note when no SDK is installed.\n\n**Exercise.** Run `avant doctor --json` and identify the fields that would change if the process ran inside a container with a smaller CPU quota. Then run `sh scripts/check.sh` and count how many separate checks it reports."
+      }
+    ]
+  },
+  {
+    "slug": "avant-capability-reports",
+    "title": "Reading AvanT capability reports",
+    "summary": "How AvanT measures host capacity, composes devices, and reports what actually executed.",
+    "level": "Intermediate",
+    "lessons": [
+      {
+        "id": "doctor",
+        "title": "The doctor report",
+        "summary": "What is measured, what a cgroup quota does to the answer, and why the JSON form matters.",
+        "minutes": 15,
+        "body": "`avant doctor` is the first command to run and the last one to trust blindly. It reports what the framework measured, not what the machine might be capable of.\n\nIt discovers:\n\n- host CPU identity and the cores available to the process;\n- affinity, so you can see which cores the scheduler will actually use;\n- cgroup quotas, which is where containers differ from the machine they run on;\n- memory that exists and memory the process may use.\n\nThe JSON form, `avant doctor --json`, is the one to script against. Versioned documents are a design rule in AvanT: reports carry a schema identifier such as `avant.fabric/v1`, so a tool can validate a report instead of guessing at its shape.\n\nTwo habits:\n\n1. Compare `doctor` output between runs before comparing benchmark numbers. A slower run under a smaller cgroup quota is not a regression in the code.\n2. Treat missing capacity as information. If the report says a device has zero capacity, the framework is telling you it will not pretend.\n\n**Check yourself.** Two runs of the same benchmark differ by 30 percent. What should you check before filing a regression?"
+      },
+      {
+        "id": "fabric",
+        "title": "Fabric, devices and the construction compiler",
+        "summary": "The pipeline from measured capacity to a compiled architecture, and what rejection means.",
+        "minutes": 20,
+        "body": "AvanT separates three ideas that infrastructure tools usually blur:\n\n- **Fabric** — what the host actually offers.\n- **Device** — a modelled processing unit, memory space or queue.\n- **Architecture** — a document describing how those parts compose.\n\nThe pipeline is explicit at every step:\n\n```text\nhardware discovery\n      → avant.fabric/v1 → avant.device/v1 → avant.architecture/v1\n      → construction compiler → avant.compiled/v1\n      → avant::compute workload graph\n      → avant.workload-execution/v1\n```\n\nA compiled device can be executable or rejected, and a rejected device explains why. Execution never silently falls back to a different backend.\n\nTo see it, construct and run the CPU fixture:\n\n```bash\n./build/dev/avant hardware construct --spec tests/fixtures/architecture-cpu-v1.json\n./build/dev/avant hardware execute \\\n  --spec tests/fixtures/architecture-cpu-v1.json \\\n  --matrix-size 32 --threads 2 --json\n```\n\nThe point of the exercise is the report, not the speed: which unit executed, which memory space it used, and whether the backend was measured or emulated.\n\n**Check yourself.** A specification compiles but the device is rejected at execution. Which layer should explain why?"
+      },
+      {
+        "id": "evidence",
+        "title": "Reading execution evidence",
+        "summary": "Wall time, CPU time, checksums and memory peaks: what the numbers do and do not prove.",
+        "minutes": 16,
+        "body": "AvanT's claim is not \"fast\". Its claim is \"measurable\". Execution reports carry wall time, CPU time, checksums and memory peaks, and nothing in the report is inferred.\n\nThree rules make the evidence usable:\n\n1. **Software emulation is labelled.** A software GPU reports `software_emulation: true`. Host RAM is never reported as VRAM.\n2. **The capacity boundary is stated.** AvanT does not create CPUs, GPUs, RAM or VRAM through software. It measures what exists, models what can be composed, and reports which parts execute on the host CPU.\n3. **Versioned contracts.** `avant.workload/v1` and `avant.workload-execution/v1` can be validated by tools and CI, so a report that does not match its schema is a bug rather than an interpretation.\n\nWhen you read a result, ask three questions: was the backend measured or emulated, was the work placed on the unit the report names, and does the checksum match the expected output? A fast number that fails the third question is noise.\n\n**Check yourself.** A report shows a large speed-up and `software_emulation: true`. What have you learned?"
+      }
+    ]
+  },
+  {
+    "slug": "moonln-runtime",
+    "title": "Inside the MoonLn runtime",
+    "summary": "The runtime boundary, its ABI, and why the language lives outside it.",
+    "level": "Advanced",
+    "lessons": [
+      {
+        "id": "boundary",
+        "title": "One stable boundary",
+        "summary": "Six layers, four rules, and the state of the runtime today.",
+        "minutes": 20,
+        "body": "MoonLn is the central runtime of the Moon ecosystem and the execution foundation for Luna Script. It loads compiled modules, manages their memory, schedules their work, mediates access to the outside world through capabilities, and exposes one stable boundary to every host that embeds it.\n\nThe layers, bottom-up:\n\n```text\nL5  host & bindings   moonln-host · moonln-abi (C) · C# binding · debugger · CLI\nL4  services          capability providers · schedulers · tracing sinks\nL3  execution         interpreter · AOT (Cranelift) · JIT (deferred)\nL2  code & loading    MoIR · verifier · package loader\nL1  core              values · heap · GC · handles · contexts\nL0  abi types         POD layout · error codes · versions\n```\n\nFour rules hold the design together:\n\n- One runtime for every Moon framework; frameworks add libraries and capabilities, never executors.\n- One C ABI as the universal boundary; the Rust and C# surfaces sit on the same behaviour.\n- Deny-by-default capabilities; no ambient authority.\n- .NET is optional in both build and run time.\n\nWhat exists today is phase 2: a context, a module image, an `i64` result and a diagnostic, with the same behaviour from Rust, C and .NET. What does not exist yet is a language front end.\n\n**Check yourself.** A new Moon framework needs to schedule work. Which layer does that belong to?"
+      },
+      {
+        "id": "abi",
+        "title": "The C ABI and .NetMoon",
+        "summary": "Nine functions, 94 conformance checks, and a CI job that proves .NET is optional.",
+        "minutes": 22,
+        "body": "The C ABI is the contract. Everything else is a surface on top of it.\n\nWhat is implemented:\n\n- nine C ABI functions, which a C program links against and calls; the header at `ffi/include/moonln.h` is a contract, not a list of declarations;\n- a .NET binding in `bindings/csharp` that wraps the same ABI and passes 94 conformance checks against the real library, including running a module end to end;\n- architecture checks in `tools/archcheck` that enforce dependency direction, cycles, external dependencies in runtime crates, .NET optionality and the `unsafe` policy.\n\nThe most interesting check is the one that proves a negative: CI builds with .NET removed from `PATH`, so \"Luna Script does not need .NET\" is tested rather than asserted. A separate job builds and tests the binding, so the two claims stay symmetric.\n\nSix architecture decisions are recorded as ADRs and all six are marked **proposed**: Rust for the runtime with C for the ABI and C# for .NetMoon; an interpreter baseline with Cranelift AOT and JIT deferred; a precise non-moving tracing GC; a single C ABI; failures as values; and C# as a binding rather than a hub.\n\nProposed is not accepted. The decision index states what each refusal would cost.\n\n**Check yourself.** Why is \"we do not need .NET\" a claim that can be tested by a CI job?"
+      },
+      {
+        "id": "opcodes",
+        "title": "MoIR v0 and its limits",
+        "summary": "Eight opcodes, a five-rule verifier, and 5 000 mutated modules that must never panic.",
+        "minutes": 18,
+        "body": "MoIR v0 is deliberately small: eight opcodes over `i64` values only.\n\nWhat that excludes is the lesson. No calls, no memory, no aggregates and no imports — which means no Luna Script program can be compiled to it yet. The runtime slice is real; the language is not there.\n\nThe implementation is defensive in ways worth copying:\n\n- a five-rule verifier runs before execution;\n- a stack interpreter uses checked arithmetic and a step budget;\n- a generation-checked handle table prevents stale handles from reaching freed contexts;\n- 49 unit tests and seven integration suites include 5 000 mutated module images that must never panic the runtime.\n\nThe command line exposes the boundary:\n\n```bash\nmoonln run module.moir             # verify, execute, print the i64 result\nmoonln verify module.moir          # decode and verify without executing\nmoonln inspect module.moir         # instruction listing with byte offsets\n```\n\nExit codes are part of the interface: `0` success, `1` rejected, trapped or out of budget, `2` bad command line, `3` unreadable file. A diagnostic names the status and the IR offset.\n\n**Exercise.** Run `moonln inspect` on a module and predict, from the opcodes alone, whether the step budget can be exhausted before the module terminates."
+      }
+    ]
+  }
+]

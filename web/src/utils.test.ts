@@ -8,8 +8,8 @@ const course: Course = {
   summary: "",
   level: "Introductory",
   lessons: [
-    { id: "a", title: "A", summary: "", minutes: 12 },
-    { id: "b", title: "B", summary: "", minutes: 10 },
+    { id: "a", title: "A", summary: "", minutes: 12, body: "" },
+    { id: "b", title: "B", summary: "", minutes: 10, body: "" },
   ],
 };
 

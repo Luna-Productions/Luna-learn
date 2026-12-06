@@ -8,4 +8,8 @@
     <RootNamespace>LunaLearn.Api</RootNamespace>
   </PropertyGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Content/courses.json" />
+  </ItemGroup>
+
 </Project>

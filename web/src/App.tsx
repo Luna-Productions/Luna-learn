@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { fetchCourses } from "./api";
+import { Markdown } from "./Markdown";
 import { courseDuration } from "./utils";
 import type { Course } from "./types";
 
@@ -10,6 +11,7 @@ type State =
 
 export default function App() {
   const [state, setState] = useState<State>({ kind: "loading" });
+  const [openLesson, setOpenLesson] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -51,7 +53,7 @@ export default function App() {
       {state.kind === "ready" ? (
         <>
           <p className="note">
-            {state.courses.length} courses · seeded catalogue, no persistence yet
+            {state.courses.length} courses · open a lesson to read it
           </p>
           <div className="grid">
             {state.courses.map((course) => (
@@ -62,13 +64,25 @@ export default function App() {
                 </div>
                 <p>{course.summary}</p>
                 <ul>
-                  {course.lessons.map((lesson) => (
-                    <li key={lesson.id}>
-                      <strong>{lesson.title}</strong>
-                      <span>{lesson.summary}</span>
-                      <em>{lesson.minutes} min</em>
-                    </li>
-                  ))}
+                  {course.lessons.map((lesson) => {
+                    const key = `${course.slug}/${lesson.id}`;
+                    const isOpen = openLesson === key;
+                    return (
+                      <li key={lesson.id} className={isOpen ? "open" : undefined}>
+                        <button
+                          type="button"
+                          className="lesson"
+                          aria-expanded={isOpen}
+                          onClick={() => setOpenLesson(isOpen ? null : key)}
+                        >
+                          <strong>{lesson.title}</strong>
+                          <span>{lesson.summary}</span>
+                          <em>{lesson.minutes} min</em>
+                        </button>
+                        {isOpen ? <Markdown source={lesson.body} /> : null}
+                      </li>
+                    );
+                  })}
                 </ul>
                 <footer>
                   {course.lessons.length} lessons · {courseDuration(course)}

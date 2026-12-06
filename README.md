@@ -8,24 +8,27 @@ Documented at [luna-docs](https://github.com/Luna-Productions/luna-docs)
 
 ## Status
 
-**Scaffold.** This repository contains a working React application, a working
-ASP.NET Core API, and CI that builds and tests both. The course catalogue is
-seeded with three short courses.
+**Early.** This repository contains a working React application, a working
+ASP.NET Core API, and CI that builds and tests both. Three courses with nine
+written lessons ship in `api/LunaLearn.Api/Content/courses.json`.
 
 What exists:
 
-- a React 18 + TypeScript front end that lists courses from the API and degrades
-  gracefully when the API is not running;
+- a React 18 + TypeScript front end that lists courses, expands a lesson and
+  renders its markdown, and degrades gracefully when the API is not running;
 - an ASP.NET Core 8 minimal API with a versioned route (`/api/v1`), a health
   endpoint, a course catalogue and lesson lookup;
+- nine lessons about the Luna ecosystem, written from the organisation's own
+  documentation and served as markdown;
 - xUnit tests for the catalogue and Vitest tests for the front-end helpers;
 - a CI workflow that builds and tests both halves.
 
 What does not exist yet:
 
 - authentication, or any notion of a learner;
-- persistence — the catalogue is in memory, seeded at start-up;
-- progress tracking, exercises and grading.
+- persistence — the catalogue is embedded in the API assembly at build time;
+- progress tracking, grading and interactive exercises;
+- a search index across lessons.
 
 Nothing here claims to be a finished product. The scope is deliberately narrow so
 that the first version can be read in one sitting.
@@ -37,7 +40,7 @@ that the first version can be read in one sitting.
 | Front end | React 18 + TypeScript | The ecosystem documents itself in React; contributors already know it. |
 | Build | Vite 6 | Fast dev server, static output, no server needed to host the UI. |
 | API | ASP.NET Core 8 minimal API | Small surface, first-class C#, no framework ceremony. |
-| Data | In-memory catalogue | Removes the database from the first version; EF Core + SQLite is the planned next step. |
+| Data | JSON catalogue embedded in the API assembly | One source of truth, versioned with the code, no database in the first version. EF Core + SQLite is the planned next step. |
 | Tests | Vitest, xUnit | Each half tests itself with the tool its developers already run. |
 | CI | GitHub Actions | Build and test both halves on every push. |
 
@@ -46,6 +49,7 @@ that the first version can be read in one sitting.
 ```
 api/
   LunaLearn.Api/            minimal API: Program.cs, CourseCatalog, models
+  LunaLearn.Api/Content/    courses.json — the lessons, as markdown
   LunaLearn.Api.Tests/      xUnit tests for the catalogue
 web/
   src/                      React application
@@ -80,7 +84,7 @@ failing silently.
 | `GET` | `/api/v1/health` | Liveness and version. |
 | `GET` | `/api/v1/courses` | All courses with their lessons. |
 | `GET` | `/api/v1/courses/{slug}` | One course, or `404`. |
-| `GET` | `/api/v1/courses/{slug}/lessons/{lessonId}` | One lesson, or `404`. |
+| `GET` | `/api/v1/courses/{slug}/lessons/{lessonId}` | One lesson including its markdown body, or `404`. |
 
 ## Tests
 

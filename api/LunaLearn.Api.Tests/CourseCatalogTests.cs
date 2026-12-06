@@ -46,9 +46,32 @@ public class CourseCatalogTests
     }
 
     [Fact]
+    public void Every_lesson_has_a_body()
+    {
+        foreach (var course in _catalog.All())
+        {
+            Assert.All(course.Lessons, lesson =>
+            {
+                Assert.False(string.IsNullOrWhiteSpace(lesson.Body));
+                Assert.True(lesson.Body.Length > 200,
+                    $"{course.Slug}/{lesson.Id} reads as a placeholder, not a lesson.");
+            });
+        }
+    }
+
+    [Fact]
     public void Lesson_lookup_is_scoped_to_its_course()
     {
         Assert.NotNull(_catalog.FindLesson("luna-ecosystem", "overview"));
         Assert.Null(_catalog.FindLesson("moonln-runtime", "overview"));
+    }
+
+    [Fact]
+    public void Lesson_lookup_returns_the_body()
+    {
+        var lesson = _catalog.FindLesson("luna-ecosystem", "overview");
+
+        Assert.NotNull(lesson);
+        Assert.Contains("Neko AI", lesson!.Body);
     }
 }

@@ -35,6 +35,20 @@ local to one class.
 Every route lives under `/api/v1`. Breaking changes get `/api/v2`, not a silent
 change to `/api/v1`.
 
+### Lesson content as embedded JSON
+
+Lessons live in `api/LunaLearn.Api/Content/courses.json`, embedded into the API
+assembly at build time. One file, versioned with the code that serves it, so a
+content edit and the tests that check it land in the same commit.
+
+Markdown bodies are rendered client-side. That is only safe because the content
+is authored in this repository and served by our own API; a second authoring
+surface would need sanitisation or server-side rendering.
+
+The cost of this choice is that editing a lesson requires a build and a deploy.
+When the catalogue grows past a few dozen lessons, split it into one file per
+lesson and load them from disk, keeping the API shape unchanged.
+
 ### No authentication yet
 
 Progress tracking without identity is a lie. Identity is a prerequisite, not a
