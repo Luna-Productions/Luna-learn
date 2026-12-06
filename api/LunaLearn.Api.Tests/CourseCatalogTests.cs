@@ -60,6 +60,26 @@ public class CourseCatalogTests
     }
 
     [Fact]
+    public void A_course_that_is_not_ready_carries_the_warning()
+    {
+        var course = _catalog.Find("luna-script");
+
+        Assert.NotNull(course);
+        Assert.Equal("Not ready", course!.Status);
+        Assert.False(string.IsNullOrWhiteSpace(course.StatusNote));
+    }
+
+    [Fact]
+    public void Every_status_is_explained()
+    {
+        foreach (var course in _catalog.All().Where(c => c.Status is not null))
+        {
+            Assert.False(string.IsNullOrWhiteSpace(course.StatusNote),
+                $"{course.Slug} has a status but no note.");
+        }
+    }
+
+    [Fact]
     public void Lesson_lookup_is_scoped_to_its_course()
     {
         Assert.NotNull(_catalog.FindLesson("luna-ecosystem", "overview"));

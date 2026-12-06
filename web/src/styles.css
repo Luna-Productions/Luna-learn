@@ -420,3 +420,146 @@ code, pre { font-family: var(--mono); font-size: 0.875em; }
   .topbar, .lesson-nav, .pager, .foot { display: none; }
   .reader { display: block; }
 }
+
+/* ---------- navigation state ---------- */
+
+.topnav a.active { color: var(--text); font-weight: 500; }
+.icon-btn.active { color: var(--text); background: var(--bg-inset); border-color: var(--border-strong); }
+
+.badge.status { color: #92400e; background: #fef3c7; }
+:root[data-theme="dark"] .badge.status { color: #fcd34d; background: #2a2011; }
+
+/* ---------- search ---------- */
+
+.page.narrow { max-width: 780px; }
+
+.search { display: flex; gap: 10px; margin: 28px 0 24px; }
+.search input {
+  flex: 1 1 auto;
+  height: 44px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+}
+.search input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.search .clear {
+  height: 44px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--muted);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.search .clear:hover { background: var(--bg-inset); color: var(--text); }
+
+.results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.results a {
+  display: block;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+.results a:hover { border-color: var(--border-strong); text-decoration: none; color: var(--text); }
+.result-course {
+  display: block;
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--faint);
+  margin-bottom: 3px;
+}
+.results strong { display: block; font-size: 0.9375rem; font-weight: 600; margin-bottom: 3px; }
+.result-snippet { display: block; font-size: 0.875rem; color: var(--muted); line-height: 1.6; }
+
+/* ---------- settings ---------- */
+
+.settings { margin: 32px 0 0; border-top: 1px solid var(--border); }
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--border);
+}
+.setting-copy h2 { font-size: 0.9375rem; font-weight: 600; margin: 0 0 3px; }
+.setting-copy p { margin: 0; font-size: 0.875rem; color: var(--muted); max-width: 46ch; }
+
+.segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; flex: none; }
+.segmented button {
+  font: inherit;
+  font-size: 0.8125rem;
+  padding: 6px 14px;
+  border: 0;
+  cursor: pointer;
+  background: var(--bg);
+  color: var(--muted);
+}
+.segmented button + button { border-left: 1px solid var(--border); }
+.segmented button:hover { background: var(--bg-inset); color: var(--text); }
+.segmented button.on { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+
+.switch {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  flex: none;
+  padding: 0;
+  cursor: pointer;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-inset);
+  transition: background 120ms ease, border-color 120ms ease;
+}
+.switch span {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 120ms ease, background 120ms ease;
+}
+.switch.on { background: var(--accent-soft); border-color: var(--accent); }
+.switch.on span { transform: translateX(18px); background: var(--accent); }
+
+.btn.secondary {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  font-size: 0.875rem;
+  margin: 0;
+}
+.btn.secondary:hover { background: var(--bg-inset); color: var(--text); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ---------- configuration effects ---------- */
+
+:root[data-text-size="large"] .md { font-size: 1.125rem; }
+:root[data-text-size="large"] .md pre { font-size: 0.875rem; }
+:root[data-motion="reduced"] * { transition: none !important; animation: none !important; }
+
+@media (max-width: 620px) {
+  .setting { flex-direction: column; align-items: flex-start; gap: 12px; }
+}
+
+/* The base .btn rule flips to dark text in dark themes; a secondary button
+   keeps its own surface, so it needs the matching text colour back. */
+:root[data-theme="dark"] .btn.secondary,
+:root[data-theme="dark"] .btn.secondary:hover { color: var(--text); background: var(--bg); }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .btn.secondary,
+  :root:not([data-theme="light"]) .btn.secondary:hover { color: var(--text); background: var(--bg); }
+}

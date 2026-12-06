@@ -12,4 +12,6 @@ public sealed record Course(
     string Title,
     string Summary,
     string Level,
-    IReadOnlyList<Lesson> Lessons);
+    IReadOnlyList<Lesson> Lessons,
+    string? Status = null,
+    string? StatusNote = null);

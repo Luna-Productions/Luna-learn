@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { fetchCourses, isDemo } from "./api";
 import { Markdown } from "./Markdown";
+import { applyConfig, readConfig, writeConfig } from "./config";
+import type { Config, TextSize, Theme } from "./config";
+import { searchCourses } from "./search";
 import { courseDuration, formatDuration, pageTitle, totalMinutes } from "./utils";
 import type { Course } from "./types";
 
@@ -9,7 +12,11 @@ type State =
   | { kind: "error"; message: string }
   | { kind: "ready"; courses: Course[] };
 
-type Route = { course: string; lesson?: string } | null;
+type Route =
+  | { view: "catalogue" }
+  | { view: "search" }
+  | { view: "settings" }
+  | { view: "course"; course: string; lesson?: string };
 
 const PROGRESS_KEY = "luna-learn-progress";
 
@@ -27,38 +34,37 @@ const logo = "/brand/luna-mark.svg";
 
 function readRoute(): Route {
   const hash = window.location.hash;
+  if (/^#\/search\/?$/.test(hash)) return { view: "search" };
+  if (/^#\/settings\/?$/.test(hash)) return { view: "settings" };
+
   const lesson = hash.match(/^#\/([^/]+)\/([^/]+)\/?$/);
   if (lesson) {
-    return { course: decodeURIComponent(lesson[1]), lesson: decodeURIComponent(lesson[2]) };
+    return { view: "course", course: decodeURIComponent(lesson[1]), lesson: decodeURIComponent(lesson[2]) };
   }
+
   const course = hash.match(/^#\/([^/]+)\/?$/);
-  return course ? { course: decodeURIComponent(course[1]) } : null;
+  return course ? { view: "course", course: decodeURIComponent(course[1]) } : { view: "catalogue" };
 }
 
-function useTheme() {
-  const [theme, setTheme] = useState<"light" | "dark">(() => {
-    try {
-      const stored = localStorage.getItem("luna-learn-theme");
-      if (stored === "light" || stored === "dark") return stored;
-    } catch {
-      /* storage unavailable */
-    }
-    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  });
+function TopBar({
+  view,
+  theme,
+  onToggleTheme,
+}: {
+  view: Route["view"];
+  theme: Theme;
+  onToggleTheme: () => void;
+}) {
+  const tab = (href: string, label: string, key: Route["view"]) => (
+    <a
+      href={href}
+      className={view === key ? "active" : undefined}
+      aria-current={view === key ? "page" : undefined}
+    >
+      {label}
+    </a>
+  );
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    try {
-      localStorage.setItem("luna-learn-theme", theme);
-    } catch {
-      /* storage unavailable */
-    }
-  }, [theme]);
-
-  return [theme, setTheme] as const;
-}
-
-function TopBar({ theme, onToggle }: { theme: "light" | "dark"; onToggle: () => void }) {
   return (
     <header className="topbar">
       <a className="home" href="#/">
@@ -66,7 +72,8 @@ function TopBar({ theme, onToggle }: { theme: "light" | "dark"; onToggle: () => 
         Luna Learn
       </a>
       <nav className="topnav">
-        <a href="#/">Catalogue</a>
+        {tab("#/", "Catalogue", "catalogue")}
+        {tab("#/search", "Search", "search")}
         <a href="https://luna-productions.github.io/luna-docs/" target="_blank" rel="noreferrer">
           Documentation
         </a>
@@ -78,12 +85,216 @@ function TopBar({ theme, onToggle }: { theme: "light" | "dark"; onToggle: () => 
       <button
         type="button"
         className="icon-btn"
-        onClick={onToggle}
+        onClick={onToggleTheme}
         aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
       >
         {theme === "dark" ? "Light" : "Dark"}
       </button>
+      <a
+        href="#/settings"
+        className={`icon-btn${view === "settings" ? " active" : ""}`}
+        aria-current={view === "settings" ? "page" : undefined}
+      >
+        Settings
+      </a>
     </header>
+  );
+}
+
+function Segmented<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div className="segmented" role="group" aria-label={label}>
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          className={option.value === value ? "on" : undefined}
+          aria-pressed={option.value === value}
+          onClick={() => onChange(option.value)}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function SearchPage({ courses }: { courses: Course[] }) {
+  const [query, setQuery] = useState("");
+  const hits = useMemo(() => searchCourses(courses, query), [courses, query]);
+  const lessonCount = courses.reduce((sum, course) => sum + course.lessons.length, 0);
+
+  return (
+    <main className="page narrow">
+      <p className="eyebrow">Search</p>
+      <h1>Find a topic</h1>
+      <p className="lede">
+        Every lesson title, summary and body, across {courses.length} courses and {lessonCount} lessons.
+      </p>
+
+      <div className="search">
+        <input
+          type="text"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="verifier, opcodes, capability report…"
+          aria-label="Search lessons"
+          autoFocus
+        />
+        {query === "" ? null : (
+          <button type="button" className="clear" onClick={() => setQuery("")}>
+            Clear
+          </button>
+        )}
+      </div>
+
+      {query.trim() === "" ? (
+        <p className="note">
+          Type a word. Each result names the course and lesson, and shows the sentence around the match.
+        </p>
+      ) : hits.length === 0 ? (
+        <div className="notice warn">
+          <div>
+            <strong>No lesson mentions “{query.trim()}”.</strong> Try a shorter word, or browse the
+            catalogue.
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="section-head">
+            <h2>
+              {hits.length} {hits.length === 1 ? "result" : "results"}
+            </h2>
+            <span>for “{query.trim()}”</span>
+          </div>
+          <ul className="results">
+            {hits.map((hit) => (
+              <li key={`${hit.course.slug}/${hit.lesson.id}`}>
+                <a href={`#/${hit.course.slug}/${hit.lesson.id}`}>
+                  <span className="result-course">{hit.course.title}</span>
+                  <strong>{hit.lesson.title}</strong>
+                  <span className="result-snippet">{hit.snippet}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </main>
+  );
+}
+
+function SettingsPage({
+  config,
+  onChange,
+  onClearProgress,
+  readCount,
+  lessonCount,
+}: {
+  config: Config;
+  onChange: (patch: Partial<Config>) => void;
+  onClearProgress: () => void;
+  readCount: number;
+  lessonCount: number;
+}) {
+  return (
+    <main className="page narrow">
+      <p className="eyebrow">Configuration</p>
+      <h1>How the site behaves</h1>
+      <p className="lede">
+        These settings are stored in this browser. There is no account and nothing is sent anywhere.
+      </p>
+
+      <section className="settings">
+        <div className="setting">
+          <div className="setting-copy">
+            <h2>Appearance</h2>
+            <p>Follow the operating system, or pin one theme.</p>
+          </div>
+          <Segmented<Theme>
+            label="Appearance"
+            value={config.theme}
+            onChange={(theme) => onChange({ theme })}
+            options={[
+              { value: "system", label: "System" },
+              { value: "light", label: "Light" },
+              { value: "dark", label: "Dark" },
+            ]}
+          />
+        </div>
+
+        <div className="setting">
+          <div className="setting-copy">
+            <h2>Text size</h2>
+            <p>Scales lesson text, not the whole interface.</p>
+          </div>
+          <Segmented<TextSize>
+            label="Text size"
+            value={config.textSize}
+            onChange={(textSize) => onChange({ textSize })}
+            options={[
+              { value: "normal", label: "Normal" },
+              { value: "large", label: "Large" },
+            ]}
+          />
+        </div>
+
+        <div className="setting">
+          <div className="setting-copy">
+            <h2>Reduce motion</h2>
+            <p>Removes the small transitions on hover and focus.</p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={config.reduceMotion}
+            aria-label="Reduce motion"
+            className={`switch${config.reduceMotion ? " on" : ""}`}
+            onClick={() => onChange({ reduceMotion: !config.reduceMotion })}
+          >
+            <span />
+          </button>
+        </div>
+
+        <div className="setting">
+          <div className="setting-copy">
+            <h2>Reading progress</h2>
+            <p>
+              {readCount} of {lessonCount} lessons marked read in this browser.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn secondary"
+            onClick={onClearProgress}
+            disabled={readCount === 0}
+          >
+            Clear progress
+          </button>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function StatusNotice({ course }: { course: Course }) {
+  if (!course.status) return null;
+  return (
+    <div className="notice warn" role="status">
+      <div>
+        <strong>{course.status}.</strong> {course.statusNote}
+      </div>
+    </div>
   );
 }
 
@@ -91,7 +302,7 @@ export default function App() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [route, setRoute] = useState<Route>(readRoute);
   const [visited, setVisited] = useState<string[]>(readProgress);
-  const [theme, setTheme] = useTheme();
+  const [config, setConfig] = useState<Config>(readConfig);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -100,8 +311,7 @@ export default function App() {
       .then((courses) => setState({ kind: "ready", courses }))
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
-        const message =
-          error instanceof Error ? error.message : "The API could not be reached.";
+        const message = error instanceof Error ? error.message : "The API could not be reached.";
         setState({ kind: "error", message });
       });
 
@@ -114,10 +324,33 @@ export default function App() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  const courses = state.kind === "ready" ? state.courses : [];
+  useEffect(() => {
+    applyConfig(config);
+    writeConfig(config);
+  }, [config]);
 
-  const course = route ? courses.find((item) => item.slug === route.course) : undefined;
-  const lesson = course && route ? course.lessons.find((item) => item.id === route.lesson) : undefined;
+  useEffect(() => {
+    if (config.theme !== "system") return;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => applyConfig(config);
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, [config]);
+
+  const courses = state.kind === "ready" ? state.courses : [];
+  const lessonCount = courses.reduce((sum, course) => sum + course.lessons.length, 0);
+  const readCount = courses.reduce(
+    (sum, course) =>
+      sum + course.lessons.filter((item) => visited.includes(`${course.slug}/${item.id}`)).length,
+    0,
+  );
+
+  const course =
+    route.view === "course" ? courses.find((item) => item.slug === route.course) : undefined;
+  const lesson =
+    course && route.view === "course" && route.lesson
+      ? course.lessons.find((item) => item.id === route.lesson)
+      : undefined;
 
   useEffect(() => {
     if (!course || !lesson) return;
@@ -127,8 +360,13 @@ export default function App() {
   }, [course, lesson]);
 
   useEffect(() => {
-    document.title = pageTitle(course, lesson);
-  }, [course, lesson]);
+    document.title =
+      route.view === "search"
+        ? "Search — Luna Learn"
+        : route.view === "settings"
+          ? "Settings — Luna Learn"
+          : pageTitle(course, lesson);
+  }, [route.view, course, lesson]);
 
   useEffect(() => {
     try {
@@ -139,16 +377,29 @@ export default function App() {
   }, [visited]);
 
   const totals = useMemo(() => {
-    const lessons = courses.reduce((sum, item) => sum + item.lessons.length, 0);
     const minutes = courses.reduce((sum, item) => sum + totalMinutes(item), 0);
-    return { lessons, minutes };
-  }, [courses]);
+    return { lessons: lessonCount, minutes };
+  }, [courses, lessonCount]);
 
-  const toggleTheme = () => setTheme(theme === "dark" ? "light" : "dark");
+  const updateConfig = (patch: Partial<Config>) =>
+    setConfig((current) => ({ ...current, ...patch }));
+
+  const clearProgress = () => {
+    setVisited([]);
+    try {
+      localStorage.removeItem(PROGRESS_KEY);
+    } catch {
+      /* storage unavailable */
+    }
+  };
 
   return (
     <div className="app">
-      <TopBar theme={theme} onToggle={toggleTheme} />
+      <TopBar
+        view={route.view}
+        theme={config.theme}
+        onToggleTheme={() => updateConfig({ theme: config.theme === "dark" ? "light" : "dark" })}
+      />
 
       {state.kind === "loading" ? (
         <main className="page">
@@ -167,7 +418,19 @@ export default function App() {
         </main>
       ) : null}
 
-      {state.kind === "ready" && course && lesson ? (
+      {state.kind === "ready" && route.view === "search" ? <SearchPage courses={courses} /> : null}
+
+      {state.kind === "ready" && route.view === "settings" ? (
+        <SettingsPage
+          config={config}
+          onChange={updateConfig}
+          onClearProgress={clearProgress}
+          readCount={readCount}
+          lessonCount={lessonCount}
+        />
+      ) : null}
+
+      {state.kind === "ready" && route.view === "course" && course && lesson ? (
         <div className="reader">
           <aside className="lesson-nav">
             <a className="back" href="#/">
@@ -190,7 +453,11 @@ export default function App() {
                     >
                       <span className="num">{String(index + 1).padStart(2, "0")}</span>
                       <span>{item.title}</span>
-                      {visited.includes(key) ? <span className="done" aria-label="read">✓</span> : null}
+                      {visited.includes(key) ? (
+                        <span className="done" aria-label="read">
+                          ✓
+                        </span>
+                      ) : null}
                     </a>
                   </li>
                 );
@@ -201,7 +468,7 @@ export default function App() {
           <article className="article">
             <div className="article-inner">
               <p className="crumb">
-                <a href="#/">Courses</a> / {course.title}
+                <a href="#/">Courses</a> / <a href={`#/${course.slug}`}>{course.title}</a>
               </p>
               <h1>{lesson.title}</h1>
               <div className="lesson-meta">
@@ -212,6 +479,8 @@ export default function App() {
                 <span>{lesson.minutes} min</span>
                 <span>{course.level}</span>
               </div>
+
+              <StatusNotice course={course} />
 
               <Markdown source={lesson.body} />
 
@@ -243,7 +512,7 @@ export default function App() {
         </div>
       ) : null}
 
-      {state.kind === "ready" && course && !lesson ? (
+      {state.kind === "ready" && route.view === "course" && course && !lesson ? (
         <main className="page">
           <p className="crumb">
             <a href="#/">Courses</a> / {course.title}
@@ -253,6 +522,7 @@ export default function App() {
 
           <div className="course-meta">
             <span className="badge">{course.level}</span>
+            {course.status ? <span className="badge status">{course.status}</span> : null}
             <span>{course.lessons.length} lessons</span>
             <span>{courseDuration(course)}</span>
             <span>
@@ -260,6 +530,8 @@ export default function App() {
               {course.lessons.length} read
             </span>
           </div>
+
+          <StatusNotice course={course} />
 
           {course.lessons[0] ? (
             <a
@@ -304,7 +576,23 @@ export default function App() {
         </main>
       ) : null}
 
-      {state.kind === "ready" && !course ? (
+      {state.kind === "ready" && route.view === "course" && !course ? (
+        <main className="page">
+          <p className="eyebrow">Not found</p>
+          <h1>That course is not in the catalogue</h1>
+          <p className="lede">
+            The address <code>#/{route.view === "course" ? route.course : ""}</code> does not match a
+            course. It may have been renamed.
+          </p>
+          <p>
+            <a className="btn" href="#/">
+              Back to the catalogue
+            </a>
+          </p>
+        </main>
+      ) : null}
+
+      {state.kind === "ready" && route.view === "catalogue" ? (
         <main className="page">
           <p className="eyebrow">Luna Productions · Education</p>
           <h1>Learn the ecosystem by building against it.</h1>
@@ -327,6 +615,10 @@ export default function App() {
               <b>{formatDuration(totals.minutes)}</b>
               <span>Reading time</span>
             </div>
+            <div>
+              <b>{readCount}</b>
+              <span>Read</span>
+            </div>
           </div>
 
           {isDemo ? (
@@ -346,13 +638,10 @@ export default function App() {
 
           <div className="courses">
             {courses.map((item) => (
-              <a
-                className="course"
-                key={item.slug}
-                href={`#/${item.slug}`}
-              >
+              <a className="course" key={item.slug} href={`#/${item.slug}`}>
                 <div className="meta">
                   <span className="badge">{item.level}</span>
+                  {item.status ? <span className="badge status">{item.status}</span> : null}
                 </div>
                 <h3>{item.title}</h3>
                 <p>{item.summary}</p>
@@ -370,6 +659,8 @@ export default function App() {
 
       <footer className="foot">
         <span>© 2026 Luna Productions</span>
+        <a href="#/search">Search</a>
+        <a href="#/settings">Settings</a>
         <a href="https://github.com/Luna-Productions/Luna-learn" target="_blank" rel="noreferrer">
           Source
         </a>
